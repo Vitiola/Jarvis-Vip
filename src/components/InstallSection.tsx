@@ -29,6 +29,7 @@ export function InstallSection({
 }: InstallSectionProps) {
   const githubUrl = `https://github.com/${repoSlug}`;
   const isReady = outcome?.status === 'ready';
+  const isTestBuild = isReady && outcome.channel === 'test';
   const versionLabel = isReady ? outcome.release.tag_name : 'Not released';
   const sizeLabel = isReady ? outcome.apk.sizeLabel : 'Pending build';
   const releaseDateLabel = isReady
@@ -37,7 +38,9 @@ export function InstallSection({
   const statusLabel = loading
     ? 'Checking release'
     : isReady
-      ? 'Signed release ready'
+      ? isTestBuild
+        ? 'Test build (debug)'
+        : 'Signed release ready'
       : outcome?.status === 'rate-limited'
         ? 'Temporarily busy'
         : outcome?.status === 'error'
@@ -79,7 +82,13 @@ export function InstallSection({
           </div>
           <div className="col-span-2 sm:col-span-1">
             <dt className="text-xs text-[#94A3B8]">Status</dt>
-            <dd className="mt-1.5 text-sm font-semibold text-[#F8FAFC]">{statusLabel}</dd>
+            <dd
+              className={`mt-1.5 text-sm font-semibold ${
+                isTestBuild ? 'text-[#F59E0B]' : isReady ? 'text-[#34D399]' : 'text-[#F8FAFC]'
+              }`}
+            >
+              {statusLabel}
+            </dd>
           </div>
         </dl>
 
@@ -97,9 +106,17 @@ export function InstallSection({
                 <span>
                   {downloadState === 'downloading'
                     ? 'Starting Download...'
-                    : `DOWNLOAD JARVIS APK (${outcome.apk.sizeLabel})`}
+                    : isTestBuild
+                      ? `DOWNLOAD TEST APK (${outcome.apk.sizeLabel})`
+                      : `DOWNLOAD JARVIS APK (${outcome.apk.sizeLabel})`}
                 </span>
               </a>
+
+              {isTestBuild && (
+                <p className="text-xs text-[#F59E0B] max-w-md leading-relaxed">
+                  Debug-signed test build for initial Android testing — not a stable production release.
+                </p>
+              )}
 
               {downloadState === 'started' && (
                 <p

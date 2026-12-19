@@ -129,32 +129,74 @@ test('extractApkAsset rejects unsigned, zip, html, zero-byte, and untrusted URLs
   assert.equal(extractChecksumAsset(trusted)?.name, 'SHA256SUMS.txt');
 });
 
-test('evaluateReleasesResponse handles empty, prerelease-only, missing-apk, and ready states', () => {
+test('evaluateReleasesResponse handles empty, prerelease-without-apk, test-build, missing-apk, and stable priority', () => {
   assert.deepEqual(evaluateReleasesResponse([]), {
     status: 'preparing',
     reason: 'no-releases',
     release: null,
   });
   assert.equal(
-    evaluateReleasesResponse([makeRelease({ prerelease: true })]).status,
+    evaluateReleasesResponse([makeRelease({ prerelease: true, assets: [] })]).status,
     'preparing'
   );
   assert.equal(
     evaluateReleasesResponse([makeRelease({ assets: [] })]).status,
     'preparing'
   );
-  const ready = evaluateReleasesResponse([
+
+  const testOnly = evaluateReleasesResponse([
     makeRelease({
+      tag_name: 'v0.1.0-test',
+      prerelease: true,
       assets: [
         {
-          name: 'JARVIS-v0.1.0.apk',
-          size: 10_485_760,
-          browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
+          name: 'JARVIS-v0.1.0-test-debug.apk',
+          size: 9_437_184,
+          browser_download_url:
+            'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0-test/JARVIS-v0.1.0-test-debug.apk',
         },
       ],
     }),
   ]);
-  assert.equal(ready.status, 'ready');
+  assert.equal(testOnly.status, 'ready');
+  if (testOnly.status === 'ready') {
+    assert.equal(testOnly.channel, 'test');
+    assert.equal(testOnly.apk.name, 'JARVIS-v0.1.0-test-debug.apk');
+  }
+
+  const stableAndTest = evaluateReleasesResponse([
+    makeRelease({
+      id: 2,
+      tag_name: 'v0.2.0-test',
+      prerelease: true,
+      assets: [
+        {
+          name: 'JARVIS-v0.2.0-test-debug.apk',
+          size: 9_437_184,
+          browser_download_url:
+            'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.2.0-test/JARVIS-v0.2.0-test-debug.apk',
+        },
+      ],
+    }),
+    makeRelease({
+      id: 1,
+      tag_name: 'v0.1.0',
+      prerelease: false,
+      assets: [
+        {
+          name: 'JARVIS-v0.1.0.apk',
+          size: 10_485_760,
+          browser_download_url:
+            'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
+        },
+      ],
+    }),
+  ]);
+  assert.equal(stableAndTest.status, 'ready');
+  if (stableAndTest.status === 'ready') {
+    assert.equal(stableAndTest.channel, 'stable');
+    assert.equal(stableAndTest.release.tag_name, 'v0.1.0');
+  }
 });
 
 test('fetchVerifiedLatestRelease handles rate limiting and network failures gracefully', async () => {

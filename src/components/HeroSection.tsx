@@ -3,8 +3,11 @@ import { ArrowDownRight } from 'lucide-react';
 import { JarvisOrb } from './JarvisOrb';
 import type { OrbStateId } from '../utils/orbStates';
 
+import type { ReleaseChannel } from '../utils/releaseLogic';
+
 interface HeroSectionProps {
   hasVerifiedApk: boolean;
+  releaseChannel: ReleaseChannel | null;
   apkDownloadUrl: string | null;
   onInstallClick: () => void;
 }
@@ -13,6 +16,7 @@ const CYCLE_STATES: OrbStateId[] = ['idle', 'listening', 'thinking', 'speaking']
 
 export function HeroSection({
   hasVerifiedApk,
+  releaseChannel,
   apkDownloadUrl,
   onInstallClick,
 }: HeroSectionProps) {
@@ -52,10 +56,13 @@ export function HeroSection({
               <a
                 href={apkDownloadUrl}
                 rel="noopener noreferrer"
+                type="application/vnd.android.package-archive"
                 onClick={onInstallClick}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 text-sm font-semibold tracking-wide text-[#050811] bg-[#38BDF8] hover:bg-[#7DD3FC] rounded-xl transition-colors shadow-[0_0_32px_rgba(56,189,248,0.28)] whitespace-nowrap shrink-0"
               >
-                <span>DOWNLOAD JARVIS APK</span>
+                <span>
+                  {releaseChannel === 'test' ? 'DOWNLOAD TEST APK' : 'DOWNLOAD JARVIS APK'}
+                </span>
                 <ArrowDownRight className="w-4 h-4" />
               </a>
             ) : (

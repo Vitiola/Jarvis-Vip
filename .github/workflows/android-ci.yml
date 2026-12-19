@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -79,3 +79,47 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare debug test build APK and SHA-256 checksum
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: testmeta
+        working-directory: ${{ github.workspace }}
+        run: |
+          APK_SRC=$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)
+          if [ -z "$APK_SRC" ] || [ ! -s "$APK_SRC" ]; then
+            echo "No valid debug APK found."
+            exit 1
+          fi
+          APP_VER=$(grep -Eo 'versionName\s*=\s*"[^"]+"' android/app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          APP_VER="${APP_VER:-0.1.0}"
+          TAG_NAME="v${APP_VER}-test"
+          TARGET_APK="android/app/build/outputs/apk/debug/JARVIS-${TAG_NAME}-debug.apk"
+          cp "$APK_SRC" "$TARGET_APK"
+          (
+            cd android/app/build/outputs/apk/debug
+            sha256sum "JARVIS-${TAG_NAME}-debug.apk" > SHA256SUMS-test.txt
+          )
+          echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$TARGET_APK" >> "$GITHUB_OUTPUT"
+
+      - name: Publish pre-release test build (debug APK)
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.testmeta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: "JARVIS v${{ steps.testmeta.outputs.version }} — Test Build (Debug)"
+          prerelease: true
+          make_latest: "false"
+          body: |
+            **Initial test build (debug-signed APK — NOT a production release).**
+
+            - Built automatically from `main` commit `${{ github.sha }}`.
+            - Application ID: `com.jarvis.personalassistant.debug`
+            - Minimum Android: 8.0 (API 26)
+            - For initial testing on Android before permanent release signing secrets are configured.
+            - Verify integrity against `SHA256SUMS-test.txt`.
+          files: |
+            ${{ steps.testmeta.outputs.apk_path }}
+            android/app/build/outputs/apk/debug/SHA256SUMS-test.txt

@@ -30,9 +30,12 @@ export interface ValidatedApkAsset {
   downloadCount: number;
 }
 
+export type ReleaseChannel = 'stable' | 'test';
+
 export type ReleaseCheckOutcome =
   | {
       status: 'ready';
+      channel: ReleaseChannel;
       release: GitHubRelease;
       apk: ValidatedApkAsset;
       checksum: { name: string; url: string } | null;
@@ -106,13 +109,23 @@ function parseSemverTuple(raw: string): [number, number, number] {
 export function selectLatestStableRelease(releases: GitHubRelease[]): GitHubRelease | null {
   const stable = releases.filter((release) => !release.draft && !release.prerelease);
   if (stable.length === 0) return null;
-  return [...stable].sort((a, b) => {
+  return sortReleasesBySemverAndDate(stable)[0] ?? null;
+}
+
+export function selectLatestTestRelease(releases: GitHubRelease[]): GitHubRelease | null {
+  const prereleases = releases.filter((release) => !release.draft && release.prerelease);
+  if (prereleases.length === 0) return null;
+  return sortReleasesBySemverAndDate(prereleases)[0] ?? null;
+}
+
+function sortReleasesBySemverAndDate(releases: GitHubRelease[]): GitHubRelease[] {
+  return [...releases].sort((a, b) => {
     const semverDiff = compareSemver(b.tag_name, a.tag_name);
     if (semverDiff !== 0) return semverDiff;
     const dateA = a.published_at ? Date.parse(a.published_at) : 0;
     const dateB = b.published_at ? Date.parse(b.published_at) : 0;
     return dateB - dateA;
-  })[0] ?? null;
+  });
 }
 
 export function isTrustedGitHubHttpsUrl(url: string): boolean {
@@ -170,20 +183,41 @@ export function evaluateReleasesResponse(releases: unknown): ReleaseCheckOutcome
   if (typed.length === 0) {
     return { status: 'preparing', reason: 'no-releases', release: null };
   }
+
+  // Always prefer a signed stable release first.
   const stable = selectLatestStableRelease(typed);
-  if (!stable) {
-    return { status: 'preparing', reason: 'no-stable', release: null };
+  if (stable) {
+    const stableApk = extractApkAsset(stable);
+    if (stableApk) {
+      return {
+        status: 'ready',
+        channel: 'stable',
+        release: stable,
+        apk: stableApk,
+        checksum: extractChecksumAsset(stable),
+      };
+    }
   }
-  const apk = extractApkAsset(stable);
-  if (!apk) {
+
+  // Fallback: show an explicitly labeled pre-release test APK if one exists.
+  const testRelease = selectLatestTestRelease(typed);
+  if (testRelease) {
+    const testApk = extractApkAsset(testRelease);
+    if (testApk) {
+      return {
+        status: 'ready',
+        channel: 'test',
+        release: testRelease,
+        apk: testApk,
+        checksum: extractChecksumAsset(testRelease),
+      };
+    }
+  }
+
+  if (stable) {
     return { status: 'preparing', reason: 'missing-apk', release: stable };
   }
-  return {
-    status: 'ready',
-    release: stable,
-    apk,
-    checksum: extractChecksumAsset(stable),
-  };
+  return { status: 'preparing', reason: 'no-stable', release: null };
 }
 
 export async function fetchVerifiedLatestRelease(

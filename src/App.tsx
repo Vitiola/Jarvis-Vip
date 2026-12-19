@@ -37,7 +37,13 @@ export default function App() {
   }, [checkReleases]);
 
   const verifiedApkUrl = outcome?.status === 'ready' ? outcome.apk.downloadUrl : null;
-  const versionLabel = outcome?.status === 'ready' ? outcome.release.tag_name : 'Pre-release';
+  const releaseChannel = outcome?.status === 'ready' ? outcome.channel : null;
+  const versionLabel =
+    outcome?.status === 'ready'
+      ? outcome.channel === 'test'
+        ? `${outcome.release.tag_name} (Test)`
+        : outcome.release.tag_name
+      : 'Pre-release';
 
   function handleDownloadInitiated() {
     if (!verifiedApkUrl) return;
@@ -60,6 +66,7 @@ export default function App() {
       <main className="flex-1">
         <HeroSection
           hasVerifiedApk={Boolean(verifiedApkUrl)}
+          releaseChannel={releaseChannel}
           apkDownloadUrl={verifiedApkUrl}
           onInstallClick={handleHeroInstallClick}
         />
