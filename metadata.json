@@ -1,0 +1,8 @@
+{
+  "name": "JARVIS",
+  "description": "Official distribution portal, Android APK release hub, and modular architecture foundation for JARVIS — a zero-mandatory-cost, local-first personal AI companion for Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

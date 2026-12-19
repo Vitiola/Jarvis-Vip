@@ -1,0 +1,38 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "android/**", ".github/workflows/android-ci.yml" ]
+  pull_request:
+    paths: [ "android/**" ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Make Gradle executable (if wrapper present)
+        run: |
+          if [ -f ./gradlew ]; then chmod +x ./gradlew; fi
+      - name: Run unit tests and debug APK build
+        run: |
+          if [ -f ./gradlew ]; then
+            ./gradlew testDebugUnitTest assembleDebug
+          else
+            echo "Gradle wrapper missing. Run 'gradle wrapper' locally once Android SDK is installed."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: jarvis-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk

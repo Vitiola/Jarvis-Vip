@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #070B14;
+    color: #F1F5F9;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #38BDF8;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes jarvis-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.88; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes jarvis-orbit-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes jarvis-orbit-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes jarvis-pulse-ring {
+  0%, 100% { transform: scale(0.95); opacity: 0.25; }
+  50% { transform: scale(1.09); opacity: 0.65; }
+}
+
+@keyframes jarvis-wave-bar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.55; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+.jarvis-orb-breathe {
+  animation: jarvis-breathe var(--orb-breath-ms, 3800ms) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.jarvis-orbit-cw {
+  animation: jarvis-orbit-cw var(--orb-orbit-ms, 22000ms) linear infinite;
+}
+
+.jarvis-orbit-ccw {
+  animation: jarvis-orbit-ccw var(--orb-orbit-ccw-ms, 30000ms) linear infinite;
+}
+
+.jarvis-ring-pulse {
+  animation: jarvis-pulse-ring var(--orb-breath-ms, 3800ms) ease-in-out infinite;
+}
+
+.jarvis-wave-bar {
+  animation: jarvis-wave-bar var(--orb-wave-ms, 1000ms) ease-in-out infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .jarvis-orb-breathe,
+  .jarvis-orbit-cw,
+  .jarvis-orbit-ccw,
+  .jarvis-ring-pulse,
+  .jarvis-wave-bar {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

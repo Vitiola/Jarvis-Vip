@@ -1,0 +1,4 @@
+-keepattributes *Annotation*
+-keepclassmembers class kotlinx.serialization.** { *; }
+-keepclassmembers class com.jarvis.personalassistant.core.update.** { *; }
+-keepclassmembers class com.jarvis.personalassistant.core.ai.** { *; }
