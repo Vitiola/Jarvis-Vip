@@ -2,3 +2,10 @@
 -keepclassmembers class kotlinx.serialization.** { *; }
 -keepclassmembers class com.jarvis.personalassistant.core.update.** { *; }
 -keepclassmembers class com.jarvis.personalassistant.core.ai.** { *; }
+-keepclassmembers class com.jarvis.personalassistant.core.database.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

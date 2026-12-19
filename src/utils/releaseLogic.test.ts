@@ -23,21 +23,21 @@ const makeRelease = (overrides: Partial<GitHubRelease>): GitHubRelease => ({
   name: 'Release 0.1.0',
   body: 'Initial release',
   published_at: '2026-12-01T10:00:00Z',
-  html_url: 'https://github.com/Vitiola/JARVIS-/releases/tag/v0.1.0',
+  html_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/tag/v0.1.0',
   draft: false,
   prerelease: false,
   assets: [],
   ...overrides,
 });
 
-test('resolveConfiguredRepoSlug defaults cleanly to Vitiola/JARVIS-', () => {
-  assert.equal(resolveConfiguredRepoSlug(''), 'Vitiola/JARVIS-');
-  assert.equal(resolveConfiguredRepoSlug('invalid'), 'Vitiola/JARVIS-');
-  assert.equal(resolveConfiguredRepoSlug('https://github.com/Vitiola/JARVIS-'), 'Vitiola/JARVIS-');
+test('resolveConfiguredRepoSlug defaults cleanly to Vitiola/Jarvis-Vip', () => {
+  assert.equal(resolveConfiguredRepoSlug(''), 'Vitiola/Jarvis-Vip');
+  assert.equal(resolveConfiguredRepoSlug('invalid'), 'Vitiola/Jarvis-Vip');
+  assert.equal(resolveConfiguredRepoSlug('https://github.com/Vitiola/Jarvis-Vip'), 'Vitiola/Jarvis-Vip');
 });
 
 test('parseRepoSlug accepts valid slugs and GitHub URLs and rejects invalid inputs', () => {
-  assert.equal(parseRepoSlug('Vitiola/JARVIS-'), 'Vitiola/JARVIS-');
+  assert.equal(parseRepoSlug('Vitiola/Jarvis-Vip'), 'Vitiola/Jarvis-Vip');
   assert.equal(parseRepoSlug('https://github.com/jarvis-org/jarvis.git'), 'jarvis-org/jarvis');
   assert.equal(parseRepoSlug('not-a-repo'), null);
   assert.equal(parseRepoSlug(''), null);
@@ -64,11 +64,11 @@ test('selectLatestStableRelease excludes drafts and prereleases', () => {
 
 test('extractApkAsset rejects unsigned, zip, html, zero-byte, and untrusted URLs', () => {
   assert.equal(
-    isTrustedGitHubHttpsUrl('https://github.com/Vitiola/JARVIS-/releases/download/v1/JARVIS.apk'),
+    isTrustedGitHubHttpsUrl('https://github.com/Vitiola/Jarvis-Vip/releases/download/v1/JARVIS.apk'),
     true
   );
   assert.equal(
-    isTrustedGitHubHttpsUrl('http://github.com/Vitiola/JARVIS-/releases/download/v1/JARVIS.apk'),
+    isTrustedGitHubHttpsUrl('http://github.com/Vitiola/Jarvis-Vip/releases/download/v1/JARVIS.apk'),
     false
   );
   assert.equal(isTrustedGitHubHttpsUrl('https://evil.example.com/fake.apk'), false);
@@ -78,24 +78,24 @@ test('extractApkAsset rejects unsigned, zip, html, zero-byte, and untrusted URLs
       {
         name: 'JARVIS-unsigned.apk',
         size: 12_000_000,
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v1/JARVIS-unsigned.apk',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v1/JARVIS-unsigned.apk',
       },
       {
         name: 'source.zip',
         size: 4_000_000,
         content_type: 'application/zip',
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v1/source.zip',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v1/source.zip',
       },
       {
         name: 'fake.apk',
         size: 12_000_000,
         content_type: 'text/html',
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v1/fake.apk',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v1/fake.apk',
       },
       {
         name: 'empty.apk',
         size: 0,
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v1/empty.apk',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v1/empty.apk',
       },
       {
         name: 'untrusted.apk',
@@ -113,12 +113,12 @@ test('extractApkAsset rejects unsigned, zip, html, zero-byte, and untrusted URLs
         size: 18_874_368,
         download_count: 42,
         content_type: 'application/vnd.android.package-archive',
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
       },
       {
         name: 'SHA256SUMS.txt',
         size: 120,
-        browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v0.1.0/SHA256SUMS.txt',
+        browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0/SHA256SUMS.txt',
       },
     ],
   });
@@ -149,7 +149,7 @@ test('evaluateReleasesResponse handles empty, prerelease-only, missing-apk, and 
         {
           name: 'JARVIS-v0.1.0.apk',
           size: 10_485_760,
-          browser_download_url: 'https://github.com/Vitiola/JARVIS-/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
+          browser_download_url: 'https://github.com/Vitiola/Jarvis-Vip/releases/download/v0.1.0/JARVIS-v0.1.0.apk',
         },
       ],
     }),
@@ -158,17 +158,17 @@ test('evaluateReleasesResponse handles empty, prerelease-only, missing-apk, and 
 });
 
 test('fetchVerifiedLatestRelease handles rate limiting and network failures gracefully', async () => {
-  const rateLimited = await fetchVerifiedLatestRelease('Vitiola/JARVIS-', async () =>
+  const rateLimited = await fetchVerifiedLatestRelease('Vitiola/Jarvis-Vip', async () =>
     new Response('Rate limited', { status: 403 })
   );
   assert.equal(rateLimited.status, 'rate-limited');
 
-  const offline = await fetchVerifiedLatestRelease('Vitiola/JARVIS-', async () => {
+  const offline = await fetchVerifiedLatestRelease('Vitiola/Jarvis-Vip', async () => {
     throw new Error('Offline');
   });
   assert.equal(offline.status, 'error');
 
-  const empty = await fetchVerifiedLatestRelease('Vitiola/JARVIS-', async () =>
+  const empty = await fetchVerifiedLatestRelease('Vitiola/Jarvis-Vip', async () =>
     new Response(JSON.stringify([]), { status: 200 })
   );
   assert.equal(empty.status, 'preparing');

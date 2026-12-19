@@ -4,6 +4,7 @@ import com.jarvis.personalassistant.core.database.MemoryCategory
 import com.jarvis.personalassistant.core.database.MemoryDao
 import com.jarvis.personalassistant.core.database.MemoryEntity
 import com.jarvis.personalassistant.core.database.SensitivityLevel
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 sealed interface MemoryWriteResult {
@@ -35,6 +36,8 @@ object MemoryValidator {
 }
 
 class MemoryEngine(private val dao: MemoryDao) {
+    fun observeAll(): Flow<List<MemoryEntity>> = dao.observeAll()
+
     suspend fun save(
         category: MemoryCategory,
         content: String,
@@ -50,7 +53,7 @@ class MemoryEngine(private val dao: MemoryDao) {
         }
         if (MemoryValidator.containsSensitiveSecret(trimmed)) {
             return MemoryWriteResult.Rejected(
-                "Potential credential or secret detected. Use CredentialVault instead of ordinary memory."
+                "Potential credential, OTP, or secret detected. Use Encrypted Settings instead of ordinary memory."
             )
         }
         val now = System.currentTimeMillis()
@@ -72,6 +75,25 @@ class MemoryEngine(private val dao: MemoryDao) {
         return MemoryWriteResult.Saved(id)
     }
 
+    suspend fun update(id: String, category: MemoryCategory, content: String): MemoryWriteResult {
+        val trimmed = content.trim()
+        if (trimmed.isEmpty()) {
+            return MemoryWriteResult.Rejected("Memory content cannot be empty.")
+        }
+        if (MemoryValidator.containsSensitiveSecret(trimmed)) {
+            return MemoryWriteResult.Rejected(
+                "Potential credential, OTP, or secret detected. Update rejected."
+            )
+        }
+        dao.updateEntry(
+            id = id,
+            content = trimmed,
+            category = category.name,
+            updatedAt = System.currentTimeMillis()
+        )
+        return MemoryWriteResult.Saved(id)
+    }
+
     suspend fun search(query: String, limit: Int = 10): List<MemoryEntity> {
         val safe = MemoryValidator.sanitizeFtsQuery(query)
         if (safe.isBlank()) return emptyList()
@@ -79,4 +101,6 @@ class MemoryEngine(private val dao: MemoryDao) {
     }
 
     suspend fun delete(id: String) = dao.deleteById(id)
+
+    suspend fun clearAll() = dao.clearAll()
 }

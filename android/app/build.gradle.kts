@@ -18,10 +18,11 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val configuredRepo = (System.getenv("JARVIS_GITHUB_REPO") ?: "").ifBlank { "Vitiola/Jarvis-Vip" }
         buildConfigField(
             "String",
             "GITHUB_RELEASE_REPO",
-            "\"${System.getenv("JARVIS_GITHUB_REPO") ?: ""}\""
+            "\"${configuredRepo.replace("\"", "")}\""
         )
     }
 
@@ -68,6 +69,22 @@ android {
         compose = true
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
+    arg("room.generateKotlin", "true")
 }
 
 dependencies {
@@ -78,6 +95,7 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.androidx.room.runtime)

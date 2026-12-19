@@ -1,6 +1,6 @@
 import type { CapabilityItem, CostTier } from '../data/ecosystemData';
 
-export const DEFAULT_GITHUB_REPO = 'Vitiola/JARVIS-';
+export const DEFAULT_GITHUB_REPO = 'Vitiola/Jarvis-Vip';
 
 export interface GitHubReleaseAsset {
   name: string;

@@ -55,7 +55,7 @@ export function HeroSection({
                 onClick={onInstallClick}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 text-sm font-semibold tracking-wide text-[#050811] bg-[#38BDF8] hover:bg-[#7DD3FC] rounded-xl transition-colors shadow-[0_0_32px_rgba(56,189,248,0.28)] whitespace-nowrap shrink-0"
               >
-                <span>INSTALL JARVIS</span>
+                <span>DOWNLOAD JARVIS APK</span>
                 <ArrowDownRight className="w-4 h-4" />
               </a>
             ) : (
@@ -64,7 +64,7 @@ export function HeroSection({
                 onClick={onInstallClick}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 text-sm font-semibold tracking-wide text-[#050811] bg-[#38BDF8] hover:bg-[#7DD3FC] rounded-xl transition-colors shadow-[0_0_32px_rgba(56,189,248,0.28)] whitespace-nowrap shrink-0"
               >
-                <span>INSTALL JARVIS</span>
+                <span>VIEW RELEASE STATUS</span>
                 <ArrowDownRight className="w-4 h-4" />
               </a>
             )}

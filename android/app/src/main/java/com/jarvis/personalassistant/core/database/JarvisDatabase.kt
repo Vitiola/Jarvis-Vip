@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 enum class MemoryCategory {
@@ -85,6 +87,29 @@ data class ProjectEntity(
     val updatedAt: Long
 )
 
+@Entity(tableName = "notification_logs")
+data class NotificationLogEntity(
+    @PrimaryKey val id: String,
+    val packageName: String,
+    val appLabel: String,
+    val title: String,
+    val text: String,
+    val postedAt: Long
+)
+
+@Entity(tableName = "opportunities")
+data class OpportunityEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val category: String,
+    val organization: String,
+    val publishedDate: String,
+    val deadlineDate: String,
+    val sourceUrl: String,
+    val notes: String,
+    val createdAt: Long
+)
+
 @Dao
 interface MemoryDao {
     @Query("SELECT * FROM memories ORDER BY importance DESC, updatedAt DESC")
@@ -107,20 +132,71 @@ interface MemoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: MemoryEntity)
 
+    @Query("UPDATE memories SET content = :content, category = :category, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateEntry(id: String, content: String, category: String, updatedAt: Long)
+
     @Query("DELETE FROM memories WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM memories")
+    suspend fun clearAll()
+}
+
+@Dao
+interface ConversationDao {
+    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<ConversationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(conversation: ConversationEntity)
+
+    @Query("DELETE FROM conversations WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM conversations")
+    suspend fun clearAll()
+}
+
+@Dao
+interface MessageDao {
+    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY createdAt ASC")
+    fun observeForConversation(conversationId: String): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM messages ORDER BY createdAt ASC")
+    fun observeAll(): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun getRecent(conversationId: String, limit: Int = 16): List<MessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(message: MessageEntity)
+
+    @Query("DELETE FROM messages WHERE conversationId = :conversationId")
+    suspend fun clearForConversation(conversationId: String)
+
+    @Query("DELETE FROM messages")
+    suspend fun clearAll()
 }
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks ORDER BY completed ASC, dueAt ASC")
+    @Query("SELECT * FROM tasks ORDER BY completed ASC, CASE WHEN dueAt IS NULL THEN 1 ELSE 0 END, dueAt ASC, createdAt DESC")
     fun observeAll(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE completed = 0 AND dueAt IS NOT NULL AND dueAt > :nowMillis")
+    suspend fun getPendingScheduled(nowMillis: Long): List<TaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(task: TaskEntity)
 
     @Query("UPDATE tasks SET completed = :completed WHERE id = :id")
     suspend fun setCompleted(id: String, completed: Boolean)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM tasks")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -132,6 +208,36 @@ interface ProjectDao {
     suspend fun upsert(project: ProjectEntity)
 }
 
+@Dao
+interface NotificationLogDao {
+    @Query("SELECT * FROM notification_logs ORDER BY postedAt DESC LIMIT 100")
+    fun observeRecent(): Flow<List<NotificationLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: NotificationLogEntity)
+
+    @Query("DELETE FROM notification_logs WHERE postedAt < :cutoffMillis")
+    suspend fun deleteOlderThan(cutoffMillis: Long)
+
+    @Query("DELETE FROM notification_logs")
+    suspend fun clearAll()
+}
+
+@Dao
+interface OpportunityDao {
+    @Query("SELECT * FROM opportunities ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<OpportunityEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(opportunity: OpportunityEntity)
+
+    @Query("DELETE FROM opportunities WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM opportunities")
+    suspend fun clearAll()
+}
+
 @Database(
     entities = [
         MemoryEntity::class,
@@ -139,22 +245,64 @@ interface ProjectDao {
         ConversationEntity::class,
         MessageEntity::class,
         TaskEntity::class,
-        ProjectEntity::class
+        ProjectEntity::class,
+        NotificationLogEntity::class,
+        OpportunityEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class JarvisDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
+    abstract fun conversationDao(): ConversationDao
+    abstract fun messageDao(): MessageDao
     abstract fun taskDao(): TaskDao
     abstract fun projectDao(): ProjectDao
+    abstract fun notificationLogDao(): NotificationLogDao
+    abstract fun opportunityDao(): OpportunityDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `notification_logs` (
+                        `id` TEXT NOT NULL,
+                        `packageName` TEXT NOT NULL,
+                        `appLabel` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `postedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `opportunities` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `organization` TEXT NOT NULL,
+                        `publishedDate` TEXT NOT NULL,
+                        `deadlineDate` TEXT NOT NULL,
+                        `sourceUrl` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun build(context: Context): JarvisDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 JarvisDatabase::class.java,
                 "jarvis_local.db"
-            ).build()
+            )
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

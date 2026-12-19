@@ -1,5 +1,5 @@
 import { Download, ExternalLink, RefreshCw, CheckCircle2 } from 'lucide-react';
-import type { ReleaseCheckOutcome } from '../utils/releaseLogic';
+import { formatReleaseDate, type ReleaseCheckOutcome } from '../utils/releaseLogic';
 
 interface InstallSectionProps {
   repoSlug: string;
@@ -12,10 +12,10 @@ interface InstallSectionProps {
 }
 
 const GUIDE_STEPS = [
-  'Open Downloads.',
-  'Tap JARVIS.apk.',
+  'Open Downloads in your Android browser.',
+  'Tap the downloaded JARVIS APK file.',
   'Allow installation from this browser if Android asks.',
-  'Tap Install.',
+  'Tap Install, then open JARVIS.',
 ];
 
 export function InstallSection({
@@ -29,14 +29,15 @@ export function InstallSection({
 }: InstallSectionProps) {
   const githubUrl = `https://github.com/${repoSlug}`;
   const isReady = outcome?.status === 'ready';
-  const versionLabel = isReady
-    ? outcome.release.tag_name
-    : 'Preparing v1.0';
-  const sizeLabel = isReady ? outcome.apk.sizeLabel : 'Available on release';
+  const versionLabel = isReady ? outcome.release.tag_name : 'Not released';
+  const sizeLabel = isReady ? outcome.apk.sizeLabel : 'Pending build';
+  const releaseDateLabel = isReady
+    ? formatReleaseDate(outcome.release.published_at)
+    : 'Pending';
   const statusLabel = loading
     ? 'Checking release'
     : isReady
-      ? 'Verified GitHub release'
+      ? 'Signed release ready'
       : outcome?.status === 'rate-limited'
         ? 'Temporarily busy'
         : outcome?.status === 'error'
@@ -48,14 +49,14 @@ export function InstallSection({
       id="install"
       className="py-20 sm:py-28 bg-[#050811] border-t border-white/[0.06]"
     >
-      <div className="max-w-3xl mx-auto px-6 text-center">
+      <div className="max-w-4xl mx-auto px-6 text-center">
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F8FAFC]">
           Your JARVIS. One Installation Away.
         </h2>
 
-        <dl className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-6 border-y border-white/[0.08] py-7 text-left sm:text-center">
+        <dl className="mt-10 grid grid-cols-2 sm:grid-cols-5 gap-6 border-y border-white/[0.08] py-7 text-left sm:text-center">
           <div>
-            <dt className="text-xs text-[#94A3B8]">Stable version</dt>
+            <dt className="text-xs text-[#94A3B8]">Version</dt>
             <dd className="mt-1.5 text-sm font-semibold text-[#F8FAFC] font-mono tabular-nums">
               {versionLabel}
             </dd>
@@ -71,6 +72,12 @@ export function InstallSection({
             </dd>
           </div>
           <div>
+            <dt className="text-xs text-[#94A3B8]">Release date</dt>
+            <dd className="mt-1.5 text-sm font-semibold text-[#F8FAFC] tabular-nums">
+              {releaseDateLabel}
+            </dd>
+          </div>
+          <div className="col-span-2 sm:col-span-1">
             <dt className="text-xs text-[#94A3B8]">Status</dt>
             <dd className="mt-1.5 text-sm font-semibold text-[#F8FAFC]">{statusLabel}</dd>
           </div>
@@ -82,6 +89,7 @@ export function InstallSection({
               <a
                 href={outcome.apk.downloadUrl}
                 rel="noopener noreferrer"
+                type="application/vnd.android.package-archive"
                 onClick={onDownloadInitiated}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-10 py-4 rounded-xl bg-[#38BDF8] hover:bg-[#7DD3FC] text-[#050811] text-sm font-semibold tracking-wide transition-colors shadow-[0_0_36px_rgba(56,189,248,0.28)]"
               >
@@ -89,7 +97,7 @@ export function InstallSection({
                 <span>
                   {downloadState === 'downloading'
                     ? 'Starting Download...'
-                    : `INSTALL APK (${outcome.apk.sizeLabel})`}
+                    : `DOWNLOAD JARVIS APK (${outcome.apk.sizeLabel})`}
                 </span>
               </a>
 
