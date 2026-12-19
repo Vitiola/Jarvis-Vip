@@ -134,11 +134,14 @@ class JarvisCoreTest {
 
     @Test
     fun officialOpportunityPortalsUseHttps() {
-        assertTrue(OfficialOpportunityPortals.portals.isNotEmpty())
+        assertTrue(OfficialOpportunityPortals.portals.size >= 8)
         OfficialOpportunityPortals.portals.forEach { portal ->
             assertTrue(portal.url.startsWith("https://"))
             assertNotNull(portal.organization)
             assertTrue(portal.title.isNotBlank())
         }
+        assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("hau.ac.in") })
+        assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("icar.org.in") })
+        assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("asrb.org.in") })
     }
 }

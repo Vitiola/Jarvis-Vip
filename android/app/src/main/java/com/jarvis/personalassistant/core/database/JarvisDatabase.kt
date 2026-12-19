@@ -110,6 +110,19 @@ data class OpportunityEntity(
     val createdAt: Long
 )
 
+@Entity(tableName = "study_items")
+data class StudyItemEntity(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val title: String,
+    val subject: String,
+    val dueDate: String,
+    val uri: String?,
+    val completed: Boolean,
+    val notes: String,
+    val createdAt: Long
+)
+
 @Dao
 interface MemoryDao {
     @Query("SELECT * FROM memories ORDER BY importance DESC, updatedAt DESC")
@@ -238,6 +251,24 @@ interface OpportunityDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface StudyItemDao {
+    @Query("SELECT * FROM study_items ORDER BY completed ASC, createdAt DESC")
+    fun observeAll(): Flow<List<StudyItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: StudyItemEntity)
+
+    @Query("UPDATE study_items SET completed = :completed WHERE id = :id")
+    suspend fun setCompleted(id: String, completed: Boolean)
+
+    @Query("DELETE FROM study_items WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM study_items")
+    suspend fun clearAll()
+}
+
 @Database(
     entities = [
         MemoryEntity::class,
@@ -247,9 +278,10 @@ interface OpportunityDao {
         TaskEntity::class,
         ProjectEntity::class,
         NotificationLogEntity::class,
-        OpportunityEntity::class
+        OpportunityEntity::class,
+        StudyItemEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class JarvisDatabase : RoomDatabase() {
@@ -260,6 +292,7 @@ abstract class JarvisDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
     abstract fun notificationLogDao(): NotificationLogDao
     abstract fun opportunityDao(): OpportunityDao
+    abstract fun studyItemDao(): StudyItemDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -296,13 +329,34 @@ abstract class JarvisDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `study_items` (
+                        `id` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `subject` TEXT NOT NULL,
+                        `dueDate` TEXT NOT NULL,
+                        `uri` TEXT,
+                        `completed` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun build(context: Context): JarvisDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 JarvisDatabase::class.java,
                 "jarvis_local.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

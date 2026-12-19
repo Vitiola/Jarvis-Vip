@@ -116,11 +116,38 @@ object ReminderScheduler {
         WorkManager.getInstance(context).cancelUniqueWork(uniqueName(taskId))
     }
 
+    fun scheduleDailyRevision(context: Context) {
+        val request = androidx.work.PeriodicWorkRequestBuilder<ReminderWorker>(
+            24,
+            TimeUnit.HOURS
+        )
+            .setInitialDelay(2, TimeUnit.HOURS)
+            .setInputData(
+                workDataOf(
+                    ReminderWorker.KEY_TASK_ID to "daily_revision",
+                    ReminderWorker.KEY_TITLE to "Daily Study Revision",
+                    ReminderWorker.KEY_NOTES to "Open JARVIS Exam Assistant to review syllabus, PYQs, and notes."
+                )
+            )
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            DAILY_REVISION_WORK,
+            androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+            request
+        )
+    }
+
+    fun cancelDailyRevision(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(DAILY_REVISION_WORK)
+    }
+
     suspend fun rescheduleAllPending(context: Context) {
         val app = context.applicationContext as? JarvisApplication ?: return
         val pending = app.database.taskDao().getPendingScheduled(System.currentTimeMillis())
         pending.forEach { schedule(context, it) }
     }
 
+    private const val DAILY_REVISION_WORK = "jarvis_daily_revision"
     private fun uniqueName(taskId: String): String = "jarvis_reminder_$taskId"
 }

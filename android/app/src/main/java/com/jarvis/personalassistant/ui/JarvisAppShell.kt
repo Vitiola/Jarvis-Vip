@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
@@ -78,6 +79,7 @@ import com.jarvis.personalassistant.core.ai.GeminiApiProvider
 import com.jarvis.personalassistant.core.database.ConversationEntity
 import com.jarvis.personalassistant.core.database.MessageEntity
 import com.jarvis.personalassistant.core.database.OpportunityEntity
+import com.jarvis.personalassistant.core.database.StudyItemEntity
 import com.jarvis.personalassistant.core.database.TaskEntity
 import com.jarvis.personalassistant.core.scheduler.ReminderScheduler
 import com.jarvis.personalassistant.core.security.CredentialVault
@@ -89,6 +91,7 @@ import com.jarvis.personalassistant.ui.components.JarvisOrb
 import com.jarvis.personalassistant.ui.screens.AboutScreen
 import com.jarvis.personalassistant.ui.screens.AiSettingsScreen
 import com.jarvis.personalassistant.ui.screens.ConversationsScreen
+import com.jarvis.personalassistant.ui.screens.ExamAssistantScreen
 import com.jarvis.personalassistant.ui.screens.JarvisCard
 import com.jarvis.personalassistant.ui.screens.MemoryScreen
 import com.jarvis.personalassistant.ui.screens.NotificationsScreen
@@ -97,6 +100,7 @@ import com.jarvis.personalassistant.ui.screens.PhoneActionsScreen
 import com.jarvis.personalassistant.ui.screens.PrivacyPermissionsScreen
 import com.jarvis.personalassistant.ui.screens.TasksRemindersScreen
 import com.jarvis.personalassistant.ui.theme.JarvisPalette
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -106,6 +110,7 @@ enum class JarvisDestination(val label: String, val icon: ImageVector) {
     MEMORY("Memory", Icons.Rounded.Psychology),
     ACTIONS("Actions", Icons.Rounded.Bolt),
     MORE("More", Icons.Rounded.Menu),
+    EXAMS("Exams & Study", Icons.Rounded.School),
     CONVERSATIONS("Conversations", Icons.Rounded.Forum),
     NOTIFICATIONS("Notifications", Icons.Rounded.Notifications),
     TASKS("Tasks & Reminders", Icons.Rounded.TaskAlt),
@@ -145,6 +150,7 @@ fun JarvisAppShell(
     var activeConversationId by remember { mutableStateOf("default-session") }
     var configRevision by remember { mutableStateOf(0) }
     var speakReplies by remember { mutableStateOf(true) }
+    var continuousVoiceLoop by remember { mutableStateOf(false) }
 
     val memories by app.memoryEngine.observeAll().collectAsState(initial = emptyList())
     val conversations by app.database.conversationDao().observeAll().collectAsState(initial = emptyList())
@@ -152,11 +158,16 @@ fun JarvisAppShell(
     val tasks by app.database.taskDao().observeAll().collectAsState(initial = emptyList())
     val notificationLogs by app.database.notificationLogDao().observeRecent().collectAsState(initial = emptyList())
     val opportunities by app.database.opportunityDao().observeAll().collectAsState(initial = emptyList())
+    val studyItems by app.database.studyItemDao().observeAll().collectAsState(initial = emptyList())
     val wakeWordRunning by WakeWordForegroundService.isRunning.collectAsState()
 
     val hasApiKey = remember(configRevision) { !app.vault.getApiKey("gemini").isNullOrBlank() }
 
     val voiceEngineRef = remember { arrayOfNulls<JarvisVoiceEngine>(1) }
+    val continuousRef = remember { mutableStateOf(false) }
+    val activeScreenRef = remember { mutableStateOf(JarvisDestination.HOME) }
+    continuousRef.value = continuousVoiceLoop
+    activeScreenRef.value = destination
 
     fun sendPrompt(rawText: String, fromVoice: Boolean) {
         val text = rawText.trim()
@@ -261,6 +272,20 @@ fun JarvisAppShell(
                 onSpeakingChanged = { speaking ->
                     if (!speaking && assistantState == AssistantState.SPEAKING) {
                         assistantState = AssistantState.IDLE
+                        if (continuousRef.value && activeScreenRef.value == JarvisDestination.ASSISTANT) {
+                            scope.launch {
+                                delay(500)
+                                if (continuousRef.value &&
+                                    activeScreenRef.value == JarvisDestination.ASSISTANT &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    voiceEngineRef[0]?.startListening()
+                                }
+                            }
+                        }
                     } else if (speaking) {
                         assistantState = AssistantState.SPEAKING
                     }
@@ -387,7 +412,7 @@ fun JarvisAppShell(
                         hasApiKey = hasApiKey,
                         wakeWordRunning = wakeWordRunning,
                         onOpenAssistant = { destination = JarvisDestination.ASSISTANT },
-                        onOpenSettings = { destination = JarvisDestination.AI_SETTINGS },
+                        onOpenExams = { destination = JarvisDestination.EXAMS },
                         onOpenActions = { destination = JarvisDestination.ACTIONS },
                         onMicTap = { handleMicTap() }
                     )
@@ -397,9 +422,17 @@ fun JarvisAppShell(
                         messages = messages,
                         hasApiKey = hasApiKey,
                         speakReplies = speakReplies,
+                        continuousLoop = continuousVoiceLoop,
                         onToggleSpeak = { speakReplies = !speakReplies },
+                        onToggleLoop = {
+                            continuousVoiceLoop = !continuousVoiceLoop
+                            if (!continuousVoiceLoop && assistantState == AssistantState.LISTENING) {
+                                voiceEngine.stopListening()
+                            }
+                        },
                         onMicTap = { handleMicTap() },
                         onStopSpeaking = {
+                            continuousVoiceLoop = false
                             voiceEngine.stopSpeaking()
                             assistantState = AssistantState.IDLE
                         },
@@ -433,6 +466,35 @@ fun JarvisAppShell(
                     )
                     JarvisDestination.MORE -> MoreMenuScreen(
                         onNavigate = { destination = it }
+                    )
+                    JarvisDestination.EXAMS -> ExamAssistantScreen(
+                        context = context,
+                        vault = app.vault,
+                        executor = app.actionExecutor,
+                        items = studyItems,
+                        onAddStudyItem = { kind, title, subject, dueDate, uri, notes ->
+                            scope.launch {
+                                app.database.studyItemDao().upsert(
+                                    StudyItemEntity(
+                                        id = UUID.randomUUID().toString(),
+                                        kind = kind,
+                                        title = title,
+                                        subject = subject,
+                                        dueDate = dueDate,
+                                        uri = uri,
+                                        completed = false,
+                                        notes = notes,
+                                        createdAt = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        },
+                        onToggleComplete = { id, done ->
+                            scope.launch { app.database.studyItemDao().setCompleted(id, done) }
+                        },
+                        onDeleteItem = { id ->
+                            scope.launch { app.database.studyItemDao().deleteById(id) }
+                        }
                     )
                     JarvisDestination.CONVERSATIONS -> ConversationsScreen(
                         conversations = conversations,
@@ -536,6 +598,7 @@ fun JarvisAppShell(
                                 app.database.taskDao().clearAll()
                                 app.database.notificationLogDao().clearAll()
                                 app.database.opportunityDao().clearAll()
+                                app.database.studyItemDao().clearAll()
                                 app.vault.clearAll()
                                 configRevision += 1
                                 statusText = "All local data removed."
@@ -562,7 +625,7 @@ private fun HomeScreen(
     hasApiKey: Boolean,
     wakeWordRunning: Boolean,
     onOpenAssistant: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenExams: () -> Unit,
     onOpenActions: () -> Unit,
     onMicTap: () -> Unit
 ) {
@@ -606,8 +669,8 @@ private fun HomeScreen(
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             QuickTile("Chat", Modifier.weight(1f), onOpenAssistant)
+            QuickTile("Study", Modifier.weight(1f), onOpenExams)
             QuickTile("Actions", Modifier.weight(1f), onOpenActions)
-            QuickTile(if (hasApiKey) "Settings" else "Add Key", Modifier.weight(1f), onOpenSettings)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -647,7 +710,9 @@ private fun LiveAssistantScreen(
     messages: List<MessageEntity>,
     hasApiKey: Boolean,
     speakReplies: Boolean,
+    continuousLoop: Boolean,
     onToggleSpeak: () -> Unit,
+    onToggleLoop: () -> Unit,
     onMicTap: () -> Unit,
     onStopSpeaking: () -> Unit,
     onSendText: (String) -> Unit,
@@ -665,7 +730,7 @@ private fun LiveAssistantScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("Live Assistant", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     text = if (hasApiKey) state.label else "Offline mode · Add Gemini key for cloud AI",
@@ -676,6 +741,12 @@ private fun LiveAssistantScreen(
             Row {
                 if (!hasApiKey) {
                     TextButton(onClick = onOpenSettings) { Text("Setup") }
+                }
+                TextButton(onClick = onToggleLoop) {
+                    Text(
+                        text = if (continuousLoop) "Loop On" else "Loop Off",
+                        color = if (continuousLoop) JarvisPalette.Emerald else JarvisPalette.SlateMuted
+                    )
                 }
                 TextButton(onClick = onToggleSpeak) {
                     Text(if (speakReplies) "TTS On" else "TTS Off")
@@ -773,6 +844,7 @@ private fun LiveAssistantScreen(
 @Composable
 private fun MoreMenuScreen(onNavigate: (JarvisDestination) -> Unit) {
     val entries = listOf(
+        JarvisDestination.EXAMS to "CCSHAU exams, syllabus, PYQs, PDFs & revision",
         JarvisDestination.CONVERSATIONS to "Saved local chat sessions",
         JarvisDestination.NOTIFICATIONS to "Opt-in notification listener log",
         JarvisDestination.TASKS to "Room tasks and WorkManager alerts",

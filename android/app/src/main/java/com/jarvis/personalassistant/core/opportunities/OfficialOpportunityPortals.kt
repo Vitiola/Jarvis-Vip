@@ -15,6 +15,41 @@ data class OfficialPortal(
 object OfficialOpportunityPortals {
     val portals: List<OfficialPortal> = listOf(
         OfficialPortal(
+            title = "CCSHAU Official Website & Notices",
+            category = "University Exams",
+            organization = "Chaudhary Charan Singh Haryana Agricultural University",
+            url = "https://hau.ac.in",
+            summary = "Official CCSHAU academic notices, exam schedules, admissions, and announcements."
+        ),
+        OfficialPortal(
+            title = "ICAR Official Announcements",
+            category = "Agriculture Exams",
+            organization = "Indian Council of Agricultural Research",
+            url = "https://icar.org.in",
+            summary = "Official agricultural research notices, fellowships, AIEEA updates, and careers."
+        ),
+        OfficialPortal(
+            title = "ASRB Agricultural Recruitment",
+            category = "Agriculture Recruitment",
+            organization = "Agricultural Scientists Recruitment Board",
+            url = "https://asrb.org.in",
+            summary = "ARS exams, NET schedules, scientist vacancies, and recruitment notices."
+        ),
+        OfficialPortal(
+            title = "HPSC Haryana Public Service",
+            category = "Government Jobs",
+            organization = "Haryana Public Service Commission",
+            url = "https://hpsc.gov.in",
+            summary = "Official state recruitment notices including Agriculture Development Officer posts."
+        ),
+        OfficialPortal(
+            title = "IBPS Agricultural Field Officer",
+            category = "Agriculture Exams",
+            organization = "Institute of Banking Personnel Selection",
+            url = "https://www.ibps.in",
+            summary = "Official IBPS Specialist Officer (AFO) notifications, dates, and results."
+        ),
+        OfficialPortal(
             title = "UPSC Official Recruitment & Exams",
             category = "Government Exams",
             organization = "Union Public Service Commission",
@@ -29,25 +64,11 @@ object OfficialOpportunityPortals {
             summary = "Official SSC notices, recruitment schedules, and results."
         ),
         OfficialPortal(
-            title = "ICAR Official Announcements",
-            category = "Agriculture Recruitment",
-            organization = "Indian Council of Agricultural Research",
-            url = "https://icar.org.in",
-            summary = "Official agricultural research notices, fellowships, and careers."
-        ),
-        OfficialPortal(
-            title = "ASRB Agricultural Recruitment",
-            category = "Agriculture Recruitment",
-            organization = "Agricultural Scientists Recruitment Board",
-            url = "https://asrb.org.in",
-            summary = "ARS exams, scientist vacancies, and recruitment announcements."
-        ),
-        OfficialPortal(
             title = "National Scholarship Portal",
             category = "Scholarships",
             organization = "Government of India",
             url = "https://scholarships.gov.in",
-            summary = "Central and state scholarship schemes and application windows."
+            summary = "Central and state scholarship schemes and official application windows."
         ),
         OfficialPortal(
             title = "IndiaBioscience Careers & Grants",
