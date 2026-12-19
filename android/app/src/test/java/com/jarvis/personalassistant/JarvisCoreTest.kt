@@ -6,7 +6,9 @@ import com.jarvis.personalassistant.core.ai.GeminiPayloadCodec
 import com.jarvis.personalassistant.core.automation.ActionRegistry
 import com.jarvis.personalassistant.core.automation.ActionResult
 import com.jarvis.personalassistant.core.automation.DefaultActions
+import com.jarvis.personalassistant.core.automation.UrlSafety
 import com.jarvis.personalassistant.core.memory.MemoryValidator
+import com.jarvis.personalassistant.core.notifications.NotificationPrivacyFilter
 import com.jarvis.personalassistant.core.opportunities.OfficialOpportunityPortals
 import com.jarvis.personalassistant.core.update.GitHubReleaseChecker
 import com.jarvis.personalassistant.core.update.SemverComparator
@@ -143,5 +145,41 @@ class JarvisCoreTest {
         assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("hau.ac.in") })
         assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("icar.org.in") })
         assertTrue(OfficialOpportunityPortals.portals.any { it.url.contains("asrb.org.in") })
+    }
+
+    @Test
+    fun filtersSensitiveNotificationsAndAuthenticatorApps() {
+        assertTrue(
+            NotificationPrivacyFilter.shouldIgnore(
+                "com.google.android.apps.messaging",
+                "Bank Alert",
+                "Your OTP is 482910. Do not share with anyone."
+            )
+        )
+        assertTrue(
+            NotificationPrivacyFilter.shouldIgnore(
+                "com.google.android.apps.authenticator2",
+                "Account",
+                "123 456"
+            )
+        )
+        assertFalse(
+            NotificationPrivacyFilter.shouldIgnore(
+                "com.google.android.gm",
+                "CCSHAU Notice",
+                "Mid-term schedule uploaded on portal."
+            )
+        )
+    }
+
+    @Test
+    fun enforcesHttpsOnlyExternalUrls() {
+        assertEquals("https://hau.ac.in", UrlSafety.validateHttpsUrl("hau.ac.in"))
+        assertEquals("https://icar.org.in/news", UrlSafety.validateHttpsUrl("https://icar.org.in/news"))
+        assertNull(UrlSafety.validateHttpsUrl("http://insecure.example.com"))
+        assertNull(UrlSafety.validateHttpsUrl("file:///etc/passwd"))
+        assertNull(UrlSafety.validateHttpsUrl("javascript:alert(1)"))
+        assertNull(UrlSafety.validateHttpsUrl("content://com.android.contacts/contacts"))
+        assertNull(UrlSafety.validateHttpsUrl("not a url"))
     }
 }

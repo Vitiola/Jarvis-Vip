@@ -14,8 +14,32 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import java.net.URI
 
 enum class ConfirmationPolicy { NONE, ALWAYS_ASK }
+
+/**
+ * Pure URL validator ensuring external browser intents only accept HTTPS links
+ * and explicitly reject non-HTTPS schemes such as http, file, javascript, or intent.
+ */
+object UrlSafety {
+    private val explicitSchemePattern = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+
+    fun validateHttpsUrl(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it.code < 0x20 }) return null
+        val candidate = if (explicitSchemePattern.containsMatchIn(trimmed)) trimmed else "https://$trimmed"
+        return try {
+            val uri = URI(candidate)
+            if (!uri.scheme.equals("https", ignoreCase = true)) return null
+            val host = uri.host ?: return null
+            if (host.isBlank() || !host.contains(".")) return null
+            uri.toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
 
 data class ActionDefinition(
     val id: String,
@@ -314,14 +338,9 @@ class AndroidActionExecutor(
     }
 
     private fun openBrowser(rawUrl: String): ActionResult {
-        val candidate = rawUrl.trim().let {
-            if (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)) it
-            else "https://$it"
-        }
-        val parsed = Uri.parse(candidate)
-        if (parsed.scheme?.equals("https", ignoreCase = true) != true || parsed.host.isNullOrBlank()) {
-            return ActionResult.Failed("Only valid HTTPS URLs are permitted.")
-        }
+        val safeUrl = UrlSafety.validateHttpsUrl(rawUrl)
+            ?: return ActionResult.Failed("Only valid HTTPS URLs are permitted.")
+        val parsed = Uri.parse(safeUrl)
         val intent = Intent(Intent.ACTION_VIEW, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         return ActionResult.Executed("Opened ${parsed.host}")

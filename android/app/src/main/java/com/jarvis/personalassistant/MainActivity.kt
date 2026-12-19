@@ -59,11 +59,15 @@ class MainActivity : ComponentActivity() {
 
     private fun captureSharedText(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()?.take(MAX_SHARED_TEXT_CHARS)
             if (!shared.isNullOrBlank()) {
                 sharedTextState.value = shared
             }
         }
+    }
+
+    companion object {
+        private const val MAX_SHARED_TEXT_CHARS = 4_000
     }
 
     private fun requestPermissionsIfNeeded(permissions: Array<String>) {

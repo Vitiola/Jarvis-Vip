@@ -1152,7 +1152,6 @@ fun PrivacyPermissionsScreen(
                 add(Triple("Notifications", Manifest.permission.POST_NOTIFICATIONS, "Required to display scheduled reminder alerts."))
             }
             add(Triple("Camera (Torch)", Manifest.permission.CAMERA, "Required only if you toggle the flashlight action."))
-            add(Triple("Contacts", Manifest.permission.READ_CONTACTS, "Optional for contact lookups."))
         }
     }
     val listenerGranted = remember(permissionTick) {

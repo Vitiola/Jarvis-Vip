@@ -118,9 +118,15 @@ fun ExamAssistantScreen(
     }
 
     fun openDocument(uriString: String) {
+        val parsed = Uri.parse(uriString)
+        if (!parsed.scheme.equals("content", ignoreCase = true)) {
+            statusFeedback = "Blocked unsupported document URI. Please re-attach via Android picker."
+            return
+        }
         try {
+            val mimeType = context.contentResolver.getType(parsed) ?: "application/pdf"
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.parse(uriString), "*/*")
+                setDataAndType(parsed, mimeType)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
