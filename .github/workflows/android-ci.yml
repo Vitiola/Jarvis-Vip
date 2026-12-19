@@ -1,27 +1,24 @@
-name: Android CI
+name: Android Build & APK
 
 on:
   push:
     branches: [ main ]
-    paths: [ "android/**", ".github/workflows/android-ci.yml" ]
   pull_request:
-    paths: [ "android/**", ".github/workflows/android-ci.yml" ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  build-apk:
+    name: Build, Test & Verify Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: android
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,6 +31,7 @@ jobs:
 
       - name: Install Android SDK 35 components
         run: |
+          set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
             echo "Android SDK root directory not found on runner."
@@ -52,15 +50,19 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run unit tests and build debug APK
+      - name: Run unit tests and compile debug APK
+        working-directory: android
+        env:
+          JARVIS_GITHUB_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             GRADLE_CMD="./gradlew"
           else
             GRADLE_CMD="gradle"
           fi
-          "$GRADLE_CMD" --no-daemon testDebugUnitTest assembleDebug
+          "$GRADLE_CMD" --no-daemon --stacktrace testDebugUnitTest assembleDebug
 
       - name: Upload unit test report
         if: always()
@@ -71,55 +73,108 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload debug APK artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jarvis-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Prepare debug test build APK and SHA-256 checksum
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        id: testmeta
-        working-directory: ${{ github.workspace }}
+      - name: Verify APK exists, package name, signature, and checksum
+        id: verify
         run: |
+          set -euo pipefail
           APK_SRC=$(find android/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | sort | head -n 1)
           if [ -z "$APK_SRC" ] || [ ! -s "$APK_SRC" ]; then
-            echo "No valid debug APK found."
+            echo "ERROR: No non-empty debug APK was generated."
             exit 1
           fi
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          AAPT2=$(find "$SDK_ROOT/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -n 1)
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$AAPT2" ] || [ -z "$APKSIGNER" ]; then
+            echo "ERROR: aapt2 or apksigner not found under $SDK_ROOT/build-tools."
+            exit 1
+          fi
+
+          echo "=== Inspecting APK package metadata ==="
+          BADGING=$("$AAPT2" dump badging "$APK_SRC")
+          echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-debuggable|uses-permission:)" || true
+
+          if ! echo "$BADGING" | grep -q "package: name='com.jarvis.personalassistant' "; then
+            echo "ERROR: APK package name does not match 'com.jarvis.personalassistant'."
+            exit 1
+          fi
+
+          echo "=== Verifying debug APK signature ==="
+          "$APKSIGNER" verify --verbose --print-certs "$APK_SRC"
+
           APP_VER=$(grep -Eo 'versionName\s*=\s*"[^"]+"' android/app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
           APP_VER="${APP_VER:-0.1.0}"
           TAG_NAME="v${APP_VER}-test"
-          TARGET_APK="android/app/build/outputs/apk/debug/JARVIS-${TAG_NAME}-debug.apk"
+
+          OUT_DIR="android/apk-artifact"
+          rm -rf "$OUT_DIR"
+          mkdir -p "$OUT_DIR"
+
+          APK_NAME="JARVIS-${TAG_NAME}-debug.apk"
+          TARGET_APK="${OUT_DIR}/${APK_NAME}"
           cp "$APK_SRC" "$TARGET_APK"
+
           (
-            cd android/app/build/outputs/apk/debug
-            sha256sum "JARVIS-${TAG_NAME}-debug.apk" > SHA256SUMS-test.txt
+            cd "$OUT_DIR"
+            sha256sum "$APK_NAME" > SHA256SUMS-debug.txt
           )
+
+          SIZE_BYTES=$(stat -c%s "$TARGET_APK")
+          SHA256=$(awk '{print $1}' "${OUT_DIR}/SHA256SUMS-debug.txt")
+
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_path=$TARGET_APK" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
-      - name: Publish pre-release test build (debug APK)
+          {
+            echo "### JARVIS Android APK (Debug Test Build)"
+            echo ""
+            echo "**Note:** This is a **debug-signed test APK**, NOT a production-signed release."
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Artifact | \`JARVIS-Android-APK\` |"
+            echo "| File | \`${APK_NAME}\` |"
+            echo "| Package Name | \`com.jarvis.personalassistant\` |"
+            echo "| Version | \`${APP_VER}\` |"
+            echo "| Size | \`${SIZE_BYTES}\` bytes |"
+            echo "| SHA-256 | \`${SHA256}\` |"
+            echo "| Signing | Standard Android debug signing (no keystore secret required) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload JARVIS-Android-APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Android-APK
+          path: android/apk-artifact/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish pre-release test APK for direct phone download
         if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.testmeta.outputs.tag }}
+          tag_name: ${{ steps.verify.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: "JARVIS v${{ steps.testmeta.outputs.version }} — Test Build (Debug)"
+          name: "JARVIS v${{ steps.verify.outputs.version }} — Test Build (Debug)"
           prerelease: true
           make_latest: "false"
           body: |
-            **Initial test build (debug-signed APK — NOT a production release).**
+            **Automatic test build (debug-signed APK — NOT a production-signed release).**
 
             - Built automatically from `main` commit `${{ github.sha }}`.
-            - Application ID: `com.jarvis.personalassistant.debug`
+            - Application ID: `com.jarvis.personalassistant`
             - Minimum Android: 8.0 (API 26)
-            - For initial testing on Android before permanent release signing secrets are configured.
-            - Verify integrity against `SHA256SUMS-test.txt`.
+            - Target Android: 15 (API 35)
+            - File size: `${{ steps.verify.outputs.size_bytes }}` bytes
+            - SHA-256: `${{ steps.verify.outputs.sha256 }}`
+            - No keystore secret required; production signing remains strictly separate in the **Release APK** workflow.
+            - If Android reports a signature conflict when installing a newer debug build, uninstall the previous debug build once first.
+            - Verify integrity against `SHA256SUMS-debug.txt`.
           files: |
-            ${{ steps.testmeta.outputs.apk_path }}
-            android/app/build/outputs/apk/debug/SHA256SUMS-test.txt
+            ${{ steps.verify.outputs.apk_path }}
+            android/apk-artifact/SHA256SUMS-debug.txt
