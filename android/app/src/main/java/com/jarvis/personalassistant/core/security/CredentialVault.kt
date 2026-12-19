@@ -76,7 +76,7 @@ class CredentialVault(context: Context) {
         const val KEY_LANGUAGE_TAG = "language_tag"
         const val KEY_WAKE_PHRASE = "wake_phrase"
         const val KEY_NOTIFICATION_CAPTURE = "notification_capture_enabled"
-        const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+        const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_LANGUAGE_TAG = "en-IN"
         const val DEFAULT_WAKE_PHRASE = "Hey JARVIS"
     }

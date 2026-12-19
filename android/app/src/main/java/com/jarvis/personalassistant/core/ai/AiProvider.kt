@@ -129,9 +129,12 @@ object GeminiPayloadCodec {
         }
     }
 
+    const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
     fun sanitizeModelName(model: String): String {
         val cleaned = model.trim().removePrefix("models/")
-        return if (cleaned.matches(Regex("^[A-Za-z0-9._-]+$"))) cleaned else "gemini-2.5-flash"
+        if (cleaned.isEmpty() || cleaned == "gemini-2.5-flash") return DEFAULT_MODEL
+        return if (cleaned.matches(Regex("^[A-Za-z0-9._-]+$"))) cleaned else DEFAULT_MODEL
     }
 
     fun extractJsonArraySize(body: String): Int {
@@ -151,7 +154,7 @@ object GeminiPayloadCodec {
  */
 class GeminiApiProvider(
     private val apiKeyProvider: () -> String?,
-    private val modelProvider: () -> String = { "gemini-2.5-flash" },
+    private val modelProvider: () -> String = { GeminiPayloadCodec.DEFAULT_MODEL },
     private val client: OkHttpClient = defaultClient()
 ) : AiProvider {
     override val providerId: String = "gemini"

@@ -907,7 +907,11 @@ fun AiSettingsScreen(
     var apiKeyInput by remember { mutableStateOf(vault.getApiKey("gemini").orEmpty()) }
     var showKey by remember { mutableStateOf(false) }
     var model by remember {
-        mutableStateOf(vault.getSetting(CredentialVault.KEY_GEMINI_MODEL, CredentialVault.DEFAULT_GEMINI_MODEL))
+        mutableStateOf(
+            com.jarvis.personalassistant.core.ai.GeminiPayloadCodec.sanitizeModelName(
+                vault.getSetting(CredentialVault.KEY_GEMINI_MODEL, CredentialVault.DEFAULT_GEMINI_MODEL)
+            )
+        )
     }
     var languageTag by remember {
         mutableStateOf(vault.getSetting(CredentialVault.KEY_LANGUAGE_TAG, CredentialVault.DEFAULT_LANGUAGE_TAG))
@@ -975,7 +979,7 @@ fun AiSettingsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text("Model", style = MaterialTheme.typography.labelMedium, color = JarvisPalette.SlateMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("gemini-2.5-flash", "gemini-2.5-pro").forEach { candidate ->
+                    listOf("gemini-3.5-flash-lite", "gemini-2.5-pro").forEach { candidate ->
                         FilterChip(
                             selected = model == candidate,
                             onClick = {

@@ -98,7 +98,9 @@ class JarvisCoreTest {
         val sampleErr = """{"error":{"message":"API key not valid."}}"""
         assertEquals("API key not valid.", GeminiPayloadCodec.parseErrorMessage(sampleErr))
         assertNull(GeminiPayloadCodec.parseResponseText("{}"))
-        assertEquals("gemini-2.5-flash", GeminiPayloadCodec.sanitizeModelName("bad model!"))
+        assertEquals("gemini-3.5-flash-lite", GeminiPayloadCodec.sanitizeModelName("bad model!"))
+        assertEquals("gemini-3.5-flash-lite", GeminiPayloadCodec.sanitizeModelName("gemini-2.5-flash"))
+        assertEquals("gemini-3.5-flash-lite", GeminiPayloadCodec.sanitizeModelName("models/gemini-3.5-flash-lite"))
         assertEquals("gemini-2.5-pro", GeminiPayloadCodec.sanitizeModelName("models/gemini-2.5-pro"))
     }
 
